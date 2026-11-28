@@ -1,0 +1,82 @@
+{
+  "db_name": "MySQL",
+  "query": "SELECT ip, detection, first_detected, last_detected FROM ip_detections WHERE ip = ? ORDER BY last_detected DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ip",
+        "type_info": {
+          "type": "VarString",
+          "flags": "NOT_NULL | PRIMARY_KEY | BINARY | NO_DEFAULT_VALUE",
+          "collation": 63,
+          "max_size": 16
+        },
+        "origin": {
+          "Table": {
+            "table": "filehost.ip_detections",
+            "name": "ip"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "detection",
+        "type_info": {
+          "type": "VarString",
+          "flags": "NOT_NULL | PRIMARY_KEY | NO_DEFAULT_VALUE",
+          "collation": 224,
+          "max_size": 128
+        },
+        "origin": {
+          "Table": {
+            "table": "filehost.ip_detections",
+            "name": "detection"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "first_detected",
+        "type_info": {
+          "type": "Datetime",
+          "flags": "NOT_NULL | BINARY",
+          "collation": 63,
+          "max_size": 23
+        },
+        "origin": {
+          "Table": {
+            "table": "filehost.ip_detections",
+            "name": "first_detected"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "last_detected",
+        "type_info": {
+          "type": "Datetime",
+          "flags": "NOT_NULL | BINARY | ON_UPDATE_NOW",
+          "collation": 63,
+          "max_size": 23
+        },
+        "origin": {
+          "Table": {
+            "table": "filehost.ip_detections",
+            "name": "last_detected"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "162fac543f6cb4896fd1eea0eddc29244675adf465b1a938c9b1f7a89084e8d8"
+}

@@ -12,7 +12,7 @@ use crate::db_pool::{self, DbPool};
 use crate::ip;
 use crate::model::{
     BanType, BannedFileHash, BannedFileMime, BannedFilename, BannedIpRange, BannedUserAgent,
-    Blacklist, Upload, WhitelistedIpRange,
+    Blacklist, IpDetection, Upload, WhitelistedIpRange,
 };
 use crate::settings::Settings;
 use crate::upload::uuid_to_path;
@@ -498,6 +498,58 @@ pub(crate) async fn upload_stats_last_day(
     .fetch_one(&mut *conn)
     .await?;
     Ok((row.count, row.bytes))
+}
+
+pub(crate) async fn mark_ip_detection(
+    db: &DbPool,
+    ip: IpAddr,
+    detection: &str,
+) -> Result<(), sqlx::Error> {
+    let mut conn = db_pool::conn(db).await?;
+    let ip = ip::to_db_vec(ip);
+    sqlx::query!(
+        "INSERT INTO ip_detections (ip, detection) VALUES (?, ?) \
+         ON DUPLICATE KEY UPDATE last_detected = CURRENT_TIMESTAMP(3)",
+        ip,
+        detection
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Idempotently tag many IPs with one detection (one round trip per IP; the
+/// nightly stat runners call this with the IPs a statistic flagged).
+pub(crate) async fn mark_ip_detections(
+    db: &DbPool,
+    ips: impl IntoIterator<Item = IpAddr>,
+    detection: &str,
+) -> Result<(), sqlx::Error> {
+    for ip in ips {
+        mark_ip_detection(db, ip, detection).await?;
+    }
+    Ok(())
+}
+
+/// All detection tags on an IP, most recently re-detected first. `ip` stays in
+/// the raw VARBINARY(16) form (like `TopUploader.ip`); render with `INET6_NTOA`
+/// for display.
+pub(crate) async fn ip_detections(
+    db: &DbPool,
+    ip: IpAddr,
+) -> Result<Vec<IpDetection>, sqlx::Error> {
+    let mut conn = db_pool::conn(db).await?;
+    let ip = ip::to_db_vec(ip);
+    sqlx::query_as!(
+        IpDetection,
+        "SELECT ip, detection, first_detected, last_detected \
+         FROM ip_detections \
+         WHERE ip = ? \
+         ORDER BY last_detected DESC",
+        ip
+    )
+    .fetch_all(&mut *conn)
+    .await
 }
 
 pub(crate) async fn log_access(

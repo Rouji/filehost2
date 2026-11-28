@@ -101,6 +101,14 @@ pub(crate) struct BannedUserAgent {
     pub reason: Option<String>,
 }
 
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct IpDetection {
+    pub ip: Vec<u8>,
+    pub detection: String,
+    pub first_detected: PrimitiveDateTime,
+    pub last_detected: PrimitiveDateTime,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
