@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO ip_detections (ip, detection)\n           SELECT uploader_ip, 'dedup_defeated'\n           FROM uploads\n           WHERE upload_timestamp > NOW() - INTERVAL 24 HOUR\n           GROUP BY uploader_ip\n           HAVING COUNT(*) >= ? AND COUNT(DISTINCT hash) >= ? * COUNT(*)\n           ON DUPLICATE KEY UPDATE last_detected = CURRENT_TIMESTAMP(3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "9ef73910c404e6031ba484ba078994b46bb50fb2e8a44f34d42a2d8f65e3398c"
+}

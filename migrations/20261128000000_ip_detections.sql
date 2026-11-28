@@ -5,7 +5,7 @@
 -- repeated in-process detection are both safe.
 -- IPs use the same VARBINARY(16) convention as uploads.uploader_ip / accesses.ip:
 -- IPv4 stored as ::ffff:-mapped, IPv6 raw.
--- Detection names are lowercase statistic ids, e.g. 's3_size_uniformity'.
+-- Detection names are lowercase snake_case, e.g. 'size_uniformity'.
 CREATE TABLE IF NOT EXISTS ip_detections (
     ip             VARBINARY(16) NOT NULL,
     detection      VARCHAR(32)   NOT NULL,

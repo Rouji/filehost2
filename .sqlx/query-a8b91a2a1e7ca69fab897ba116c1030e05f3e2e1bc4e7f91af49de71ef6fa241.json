@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO ip_detections (ip, detection)\n           SELECT ip, 'challenge_denial'\n           FROM accesses\n           WHERE timestamp > NOW() - INTERVAL 24 HOUR AND ip IS NOT NULL\n           GROUP BY ip\n           HAVING COUNT(*) >= ? AND SUM(status = 403) >= ? * COUNT(*)\n           ON DUPLICATE KEY UPDATE last_detected = CURRENT_TIMESTAMP(3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "a8b91a2a1e7ca69fab897ba116c1030e05f3e2e1bc4e7f91af49de71ef6fa241"
+}

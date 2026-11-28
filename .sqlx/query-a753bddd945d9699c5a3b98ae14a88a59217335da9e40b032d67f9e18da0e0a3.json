@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO ip_detections (ip, detection)\n           SELECT uploader_ip, 'cap_proximity'\n           FROM uploads\n           WHERE upload_timestamp > NOW() - INTERVAL 24 HOUR\n           GROUP BY uploader_ip\n           HAVING COUNT(*) >= ?\n           ON DUPLICATE KEY UPDATE last_detected = CURRENT_TIMESTAMP(3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "a753bddd945d9699c5a3b98ae14a88a59217335da9e40b032d67f9e18da0e0a3"
+}

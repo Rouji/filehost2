@@ -932,6 +932,11 @@ pub(crate) async fn get_file(
         if settings.max_misses_per_minute > 0 && misses == settings.max_misses_per_minute as u32 {
             log::warn!("marking {ip} suspect: {misses} slug misses within a minute");
             state.challenge_cache.mark_ip_suspect(ip).await;
+            // persist the detection tag too (advisory data; the challenge itself
+            // is RAM/cache state and dies on restart)
+            if let Err(e) = db::mark_ip_detection(db, ip, "miss_enumeration").await {
+                log::warn!("failed to tag {ip} with miss_enumeration: {e}");
+            }
         }
         return Err(actix_web::error::ErrorNotFound("File not found"));
     };

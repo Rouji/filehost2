@@ -101,9 +101,11 @@ pub(crate) struct BannedUserAgent {
     pub reason: Option<String>,
 }
 
+/// One statistical abuse detection tag on an IP (see `ip_detections`). The IP
+/// itself is left out: the reader takes the IP as its argument, so the caller
+/// already knows it.
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct IpDetection {
-    pub ip: Vec<u8>,
     pub detection: String,
     pub first_detected: PrimitiveDateTime,
     pub last_detected: PrimitiveDateTime,

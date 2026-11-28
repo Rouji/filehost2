@@ -1,0 +1,55 @@
+{
+  "db_name": "MySQL",
+  "query": "SELECT uploader_ip AS \"ip!: Vec<u8>\",\n                  CAST(COUNT(*) AS SIGNED) AS \"files!: i64\",\n                  CAST(COALESCE(SUM(file_size), 0) AS SIGNED) AS \"bytes!: i64\"\n           FROM uploads\n           WHERE upload_timestamp > NOW() - INTERVAL 24 HOUR\n           GROUP BY uploader_ip",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ip!: Vec<u8>",
+        "type_info": {
+          "type": "VarString",
+          "flags": "NOT_NULL | MULTIPLE_KEY | BINARY | NO_DEFAULT_VALUE",
+          "collation": 63,
+          "max_size": 16
+        },
+        "origin": {
+          "Table": {
+            "table": "filehost.uploads",
+            "name": "uploader_ip"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "files!: i64",
+        "type_info": {
+          "type": "LongLong",
+          "flags": "NOT_NULL | BINARY",
+          "collation": 63,
+          "max_size": 21
+        },
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "bytes!: i64",
+        "type_info": {
+          "type": "LongLong",
+          "flags": "NOT_NULL | BINARY",
+          "collation": 63,
+          "max_size": 21
+        },
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b2490bd4e267f425019de4f751f714788d007659efe62dc1423ead799a488334"
+}

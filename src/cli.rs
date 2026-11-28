@@ -71,6 +71,9 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: WhitelistCommand,
     },
+    /// run the statistical abuse detectors, tagging offending IPs in
+    /// ip_detections (see docs/abuse-statistics-draft.md)
+    Detect,
 }
 
 #[derive(Subcommand)]
@@ -327,6 +330,10 @@ pub(crate) async fn asn_sync(db: &DbPool, path: Option<&str>) -> Result<()> {
     let count = crate::asn::sync_asn(db, path).await?;
     println!("Replaced ip_asn with {count} ranges.");
     Ok(())
+}
+
+pub(crate) async fn detect(db: &DbPool, settings: &Settings) -> Result<()> {
+    crate::detect::detect_all(db, settings).await
 }
 
 async fn list_blacklist(db: &DbPool) -> Result<()> {

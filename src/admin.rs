@@ -360,6 +360,14 @@ pub(crate) async fn delete_upload_by_ip(
 struct IpStatsDto {
     hourly: Vec<db::HourlyUploadCount>,
     top_mimes: Vec<db::MimeUploadCount>,
+    detections: Vec<IpDetectionDto>,
+}
+
+#[derive(Serialize)]
+struct IpDetectionDto {
+    detection: String,
+    first_detected: String,
+    last_detected: String,
 }
 
 const IP_STATS_HOURS: i64 = 24 * 7;
@@ -382,8 +390,23 @@ pub(crate) async fn ip_stats(
         Ok(rows) => rows,
         Err(e) => return internal_err(e, "uploads_top_mimes"),
     };
+    let detections = match db::ip_detections(&state.db, ip).await {
+        Ok(rows) => rows,
+        Err(e) => return internal_err(e, "ip_detections"),
+    };
 
-    HttpResponse::Ok().json(IpStatsDto { hourly, top_mimes })
+    HttpResponse::Ok().json(IpStatsDto {
+        hourly,
+        top_mimes,
+        detections: detections
+            .into_iter()
+            .map(|d| IpDetectionDto {
+                detection: d.detection,
+                first_detected: format_ts(d.first_detected),
+                last_detected: format_ts(d.last_detected),
+            })
+            .collect(),
+    })
 }
 
 #[derive(Serialize)]

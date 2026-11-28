@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO ip_detections (ip, detection)\n           SELECT a.ip, 'self_download'\n           FROM accesses a\n           JOIN uploads u ON u.id = a.upload_id\n           WHERE a.timestamp > NOW() - INTERVAL 7 DAY AND a.ip IS NOT NULL\n           GROUP BY a.ip\n           HAVING COUNT(*) >= ? AND SUM(a.ip = u.uploader_ip) >= ? * COUNT(*)\n           ON DUPLICATE KEY UPDATE last_detected = CURRENT_TIMESTAMP(3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "8a405593002c9a6a37657516d64c725f7faeb69356b236d01277226eda4e603a"
+}

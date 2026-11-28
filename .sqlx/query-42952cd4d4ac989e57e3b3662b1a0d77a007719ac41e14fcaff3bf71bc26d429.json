@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO ip_detections (ip, detection)\n           SELECT uploader_ip, 'forged_ua'\n           FROM uploads\n           WHERE upload_timestamp > NOW() - INTERVAL 24 HOUR\n           AND user_agent REGEXP ?\n           GROUP BY uploader_ip\n           ON DUPLICATE KEY UPDATE last_detected = CURRENT_TIMESTAMP(3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "42952cd4d4ac989e57e3b3662b1a0d77a007719ac41e14fcaff3bf71bc26d429"
+}

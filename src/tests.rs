@@ -1168,7 +1168,7 @@ mod tests {
     async fn miss_brute_force_marks_ip_suspect(pool: MySqlPool) {
         let mut settings = Settings::test_defaults();
         settings.max_misses_per_minute = 2;
-        let app = full_app(settings, pool).await;
+        let app = full_app(settings, pool.clone()).await;
         // upload while the IP is still clean: once suspect, uploads need PoW too
         let slug = upload_and_get_slug(&app, "test.txt").await;
 
@@ -1196,6 +1196,76 @@ mod tests {
         )
         .await;
         assert_eq!(resp.status(), 428);
+
+        // and the miss detection tag is persisted in ip_detections
+        let db = to_db_pool(&pool);
+        let ip: std::net::IpAddr = "127.0.0.1".parse().unwrap();
+        let detections = db::ip_detections(&db, ip).await.unwrap();
+        assert_eq!(detections.len(), 1);
+        assert_eq!(detections[0].detection, "miss_enumeration");
+    }
+
+    #[sqlx::test]
+    async fn size_uniformity_detector_tags_only_above_threshold_and_is_idempotent(pool: MySqlPool) {
+        let db = to_db_pool(&pool);
+        let settings = Settings::test_defaults();
+        let expiry = crate::upload::calculate_expiry(1, &settings);
+
+        // IP A: 20 files, only 3 distinct sizes -> uniformity 6.7, flagged
+        let flagged: std::net::IpAddr = "198.51.100.1".parse().unwrap();
+        for i in 0..20 {
+            let size = 1000 + (i % 3) as i64;
+            db::insert_upload_row(
+                &db,
+                uuid::Uuid::new_v4(),
+                "f.bin",
+                expiry,
+                &format!("unif-flagged-{i}"),
+                size,
+                &[i as u8; 32],
+                flagged,
+                "application/octet-stream",
+                None,
+            )
+            .await
+            .unwrap();
+        }
+        // IP B: 19 files, one size -> would be uniformity 19, but below the
+        // >= 20 files gate; not flagged
+        let clean: std::net::IpAddr = "198.51.100.2".parse().unwrap();
+        for i in 0..19 {
+            db::insert_upload_row(
+                &db,
+                uuid::Uuid::new_v4(),
+                "f.bin",
+                expiry,
+                &format!("unif-clean-{i}"),
+                1000,
+                &[i as u8; 32],
+                clean,
+                "application/octet-stream",
+                None,
+            )
+            .await
+            .unwrap();
+        }
+
+        let n = crate::detect::size_uniformity(&db).await.unwrap();
+        assert_eq!(n, 1, "only the flagged IP gets tagged");
+
+        let detections = db::ip_detections(&db, flagged).await.unwrap();
+        assert_eq!(detections.len(), 1);
+        assert_eq!(detections[0].detection, "size_uniformity");
+        assert!(db::ip_detections(&db, clean).await.unwrap().is_empty());
+
+        // re-running the detector only bumps last_detected; first_detected is
+        // the idempotency contract of the upsert
+        let first = detections[0].first_detected;
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        crate::detect::size_uniformity(&db).await.unwrap();
+        let detections = db::ip_detections(&db, flagged).await.unwrap();
+        assert_eq!(detections[0].first_detected, first);
+        assert_eq!(detections.len(), 1);
     }
 
     #[sqlx::test]

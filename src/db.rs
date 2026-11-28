@@ -531,9 +531,7 @@ pub(crate) async fn mark_ip_detections(
     Ok(())
 }
 
-/// All detection tags on an IP, most recently re-detected first. `ip` stays in
-/// the raw VARBINARY(16) form (like `TopUploader.ip`); render with `INET6_NTOA`
-/// for display.
+/// All detection tags on an IP, most recently re-detected first.
 pub(crate) async fn ip_detections(
     db: &DbPool,
     ip: IpAddr,
@@ -542,7 +540,7 @@ pub(crate) async fn ip_detections(
     let ip = ip::to_db_vec(ip);
     sqlx::query_as!(
         IpDetection,
-        "SELECT ip, detection, first_detected, last_detected \
+        "SELECT detection, first_detected, last_detected \
          FROM ip_detections \
          WHERE ip = ? \
          ORDER BY last_detected DESC",

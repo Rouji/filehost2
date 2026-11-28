@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO ip_detections (ip, detection)\n           SELECT uploader_ip, 'size_uniformity'\n           FROM uploads\n           WHERE upload_timestamp > NOW() - INTERVAL 24 HOUR\n           GROUP BY uploader_ip\n           HAVING COUNT(*) >= ? AND COUNT(*) >= ? * COUNT(DISTINCT file_size)\n           ON DUPLICATE KEY UPDATE last_detected = CURRENT_TIMESTAMP(3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "31e0270b72848e4013ee47b991866967358490eb97c1eade5f8be08e6cf6b606"
+}

@@ -8,6 +8,7 @@ mod cli;
 mod db;
 mod db_pool;
 mod dedup;
+mod detect;
 mod guard;
 mod handlers;
 mod ip;
@@ -71,6 +72,7 @@ async fn main() -> std::io::Result<()> {
             cli::Command::AsnSync { path } => cli::asn_sync(&db, path.as_deref()).await,
             cli::Command::Ban { target } => cli::ban(&db, target).await,
             cli::Command::Whitelist { command } => cli::whitelist(&db, command).await,
+            cli::Command::Detect => cli::detect(&db, &settings).await,
         };
         if let Err(e) = result {
             eprintln!("Error: {e}");

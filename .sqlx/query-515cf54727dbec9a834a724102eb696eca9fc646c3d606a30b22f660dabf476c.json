@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO ip_detections (ip, detection)\n           SELECT DISTINCT a.ip, 'egress_hot_file'\n           FROM accesses a\n           JOIN (\n               SELECT upload_id\n               FROM accesses\n               WHERE timestamp > NOW() - INTERVAL 24 HOUR\n               GROUP BY upload_id\n               HAVING COALESCE(SUM(bytes), 0) >= ?\n           ) hot ON hot.upload_id = a.upload_id\n           WHERE a.timestamp > NOW() - INTERVAL 24 HOUR AND a.ip IS NOT NULL\n           ON DUPLICATE KEY UPDATE last_detected = CURRENT_TIMESTAMP(3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "515cf54727dbec9a834a724102eb696eca9fc646c3d606a30b22f660dabf476c"
+}
