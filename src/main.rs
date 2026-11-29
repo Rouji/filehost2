@@ -12,6 +12,7 @@ mod detect;
 mod guard;
 mod handlers;
 mod ip;
+mod metrics;
 mod model;
 mod nsfw;
 mod pow;
@@ -95,6 +96,15 @@ async fn main() -> std::io::Result<()> {
 
     let acme_domains = app::parse_acme_domains(settings.acme_domains.as_deref());
 
+    // metrics listener + DB gauge refresher; METRICS_ADDR unset disables both
+    if let Some(addr) = settings.metrics_addr.clone() {
+        metrics::spawn_gauge_refresher(
+            db.clone(),
+            std::time::Duration::from_secs(settings.metrics_gauge_refresh_seconds),
+        );
+        metrics::spawn_metrics_server(addr)?;
+    }
+
     let state = web::Data::new(app::AppState::new(db.clone(), settings.clone()));
     let xff_credible = state.xff_trust.proxy_count() > 0;
 
@@ -111,6 +121,7 @@ async fn main() -> std::io::Result<()> {
             .configure(|cfg| app::configure(cfg, state.clone()))
             .wrap(rate_limit::RequestRateLimiter)
             .wrap(Logger::new(log_format))
+            .wrap(metrics::RequestMetrics)
     });
     let server = match tls_config {
         Some(config) => http_server

@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use actix_files::NamedFile;
@@ -21,6 +22,7 @@ use crate::db;
 use crate::db_pool::DbPool;
 use crate::guard;
 use crate::ip::extract_ip;
+use crate::metrics;
 use crate::model::BanType;
 use crate::rate_limit;
 use crate::settings::Settings;
@@ -198,10 +200,15 @@ fn spawn_clamd_scan(
         };
         match result {
             Err(_) => {
+                metrics::REGISTRY.clamd_scans.inc("timeout");
                 log::error!("clamd: scan timed out after {scan_timeout:?} for {uuid} ({slug})")
             }
-            Ok(Ok(clamd::ScanResult::Clean)) => log::info!("clamd: {uuid} ({slug}) clean"),
+            Ok(Ok(clamd::ScanResult::Clean)) => {
+                metrics::REGISTRY.clamd_scans.inc("clean");
+                log::info!("clamd: {uuid} ({slug}) clean")
+            }
             Ok(Ok(clamd::ScanResult::Infected(name))) => {
+                metrics::REGISTRY.clamd_scans.inc("infected");
                 log::warn!("clamd: {uuid} ({slug}) infected with {name:?}, deleting");
                 let reason = format!("clamd: {name}");
                 if let Err(e) =
@@ -215,7 +222,10 @@ fn spawn_clamd_scan(
                     log::error!("clamd: failed to delete infected file {uuid}: {e}");
                 }
             }
-            Ok(Err(e)) => log::error!("clamd: scan failed for {uuid} ({slug}): {e}"),
+            Ok(Err(e)) => {
+                metrics::REGISTRY.clamd_scans.inc("error");
+                log::error!("clamd: scan failed for {uuid} ({slug}): {e}")
+            }
         }
     });
 }
@@ -246,10 +256,18 @@ fn spawn_nsfw_scan(
                     log::error!("nsfw: failed to update score for {uuid}: {e}");
                 }
                 if c.score >= nsfw_threshold {
+                    metrics::REGISTRY
+                        .nsfw_detections
+                        .fetch_add(1, Ordering::Relaxed);
                     state.challenge_cache.mark_ip_suspect(uploader_ip).await;
                 }
             }
-            Ok(Err(e)) => log::error!("nsfw: classification failed for {uuid} ({slug}): {e:#}"),
+            Ok(Err(e)) => {
+                metrics::REGISTRY
+                    .nsfw_errors
+                    .fetch_add(1, Ordering::Relaxed);
+                log::error!("nsfw: classification failed for {uuid} ({slug}): {e:#}")
+            }
             Err(e) => log::error!("nsfw: scan task panicked for {uuid} ({slug}): {e}"),
         }
     });
@@ -297,7 +315,12 @@ fn spawn_guard_scan(
             .await
         };
         match result {
-            Err(_) => log::error!("guard: scan timed out for {uuid} ({slug})"),
+            Err(_) => {
+                metrics::REGISTRY
+                    .guard_errors
+                    .fetch_add(1, Ordering::Relaxed);
+                log::error!("guard: scan timed out for {uuid} ({slug})")
+            }
             Ok(Ok(None)) => log::debug!("guard: {uuid} ({slug}) nothing extractable"),
             Ok(Ok(Some(verdict))) => {
                 let cats = if verdict.categories.is_empty() {
@@ -312,6 +335,9 @@ fn spawn_guard_scan(
                 };
                 match effective {
                     guard::Level::Unsafe => {
+                        metrics::REGISTRY
+                            .guard_detections
+                            .fetch_add(1, Ordering::Relaxed);
                         log::warn!("guard: {uuid} ({slug}) UNSAFE{cats}, deleting");
                         let reason = format!("guard: {cats}");
                         if let Err(e) =
@@ -327,13 +353,21 @@ fn spawn_guard_scan(
                         state.challenge_cache.mark_ip_suspect(uploader_ip).await;
                     }
                     guard::Level::Controversial => {
+                        metrics::REGISTRY
+                            .guard_flags
+                            .fetch_add(1, Ordering::Relaxed);
                         log::warn!("guard: {uuid} ({slug}) controversial{cats}, flagging IP");
                         state.challenge_cache.mark_ip_suspect(uploader_ip).await;
                     }
                     guard::Level::Safe => log::info!("guard: {uuid} ({slug}) safe"),
                 }
             }
-            Ok(Err(e)) => log::warn!("guard: scan failed for {uuid} ({slug}): {e:#}"),
+            Ok(Err(e)) => {
+                metrics::REGISTRY
+                    .guard_errors
+                    .fetch_add(1, Ordering::Relaxed);
+                log::warn!("guard: scan failed for {uuid} ({slug}): {e:#}")
+            }
         }
     });
 }
@@ -397,6 +431,9 @@ async fn process_file(
                     internal_error()
                 })?
     {
+        metrics::REGISTRY
+            .dedup_hits
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         log::info!("dedup: {existing_id} ({existing_slug}) already exists");
         let encoded = utf8_percent_encode(&existing_slug, PATH_SEGMENT).to_string();
         return Ok(format!("{}{encoded}", settings.base_url()));
@@ -457,6 +494,10 @@ async fn process_file(
         }
     };
 
+    metrics::REGISTRY.uploads.fetch_add(1, Ordering::Relaxed);
+    metrics::REGISTRY
+        .upload_bytes
+        .fetch_add(file_size as u64, Ordering::Relaxed);
     spawn_clamd_scan(state.clone(), uuid, slug.clone(), hash, save_path.clone());
 
     if content_type_for_db.starts_with("image/") {
@@ -659,7 +700,8 @@ async fn enforce_upload_gates(
             "banned IP",
             "Your IP is banned from uploading.",
         )
-        .await?;
+        .await
+        .inspect_err(|_| metrics::REGISTRY.uploads_rejected.inc("banned_ip"))?;
     }
 
     if let Some(ua) = user_agent {
@@ -669,7 +711,8 @@ async fn enforce_upload_gates(
             "banned user agent",
             "Your client is banned from uploading.",
         )
-        .await?;
+        .await
+        .inspect_err(|_| metrics::REGISTRY.uploads_rejected.inc("banned_ua"))?;
     }
 
     if settings.max_uploads_per_day.is_some() || settings.max_bytes_per_day.is_some() {
@@ -688,7 +731,8 @@ async fn enforce_upload_gates(
             uploader_ip,
             "upload count rate limit",
             || error_page(StatusCode::TOO_MANY_REQUESTS, "Upload limit reached."),
-        )?;
+        )
+        .inspect_err(|_| metrics::REGISTRY.uploads_rejected.inc("rate_limit"))?;
         respond_to_check(
             Ok(settings
                 .max_bytes_per_day
@@ -696,7 +740,8 @@ async fn enforce_upload_gates(
             uploader_ip,
             "byte quota rate limit",
             || error_page(StatusCode::TOO_MANY_REQUESTS, "Daily byte quota reached."),
-        )?;
+        )
+        .inspect_err(|_| metrics::REGISTRY.uploads_rejected.inc("rate_limit"))?;
     }
 
     if !whitelisted {
@@ -707,7 +752,8 @@ async fn enforce_upload_gates(
             uploader_ip,
             "challenge required",
             || challenge_required_response(settings, "uploading", formatted),
-        )?;
+        )
+        .inspect_err(|_| metrics::REGISTRY.uploads_rejected.inc("challenge"))?;
     }
 
     Ok(())
@@ -781,10 +827,12 @@ pub(crate) async fn upload(
     {
         Ok(Ok(form)) => form,
         Ok(Err(e)) => {
+            metrics::REGISTRY.uploads_rejected.inc("malformed");
             log::info!("upload rejected: malformed request ({e}) (ip={uploader_ip})");
             return HttpResponse::from_error(e);
         }
         Err(_elapsed) => {
+            metrics::REGISTRY.uploads_rejected.inc("timeout");
             log::info!(
                 "upload rejected: upload timed out after {}s (ip={uploader_ip})",
                 settings.upload_timeout
@@ -928,6 +976,9 @@ pub(crate) async fn get_file(
         // slug enumeration (D8) detection happens on this miss: count it per IP
         // in memory and challenge the IP once it crosses the threshold
         log::info!("download miss: {slug} (ip={ip})");
+        metrics::REGISTRY
+            .slug_misses
+            .fetch_add(1, Ordering::Relaxed);
         let misses = state.miss_tracker.register(ip);
         if settings.max_misses_per_minute > 0 && misses == settings.max_misses_per_minute as u32 {
             log::warn!("marking {ip} suspect: {misses} slug misses within a minute");
@@ -997,6 +1048,12 @@ pub(crate) async fn get_file(
     };
     let log_state = state.clone();
     tokio::spawn(async move {
+        metrics::REGISTRY.downloads.fetch_add(1, Ordering::Relaxed);
+        if let Some(bytes) = bytes {
+            metrics::REGISTRY
+                .download_bytes
+                .fetch_add(bytes as u64, Ordering::Relaxed);
+        }
         if let Err(e) = db::log_access(
             &log_state.db,
             upload_id,

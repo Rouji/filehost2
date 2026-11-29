@@ -101,6 +101,13 @@ pub(crate) struct Settings {
     pub pow_challenge_ttl_seconds: u64, // how long a fetched challenge stays solvable
     #[env_settings(default = 86400)] // 24h
     pub challenge_verified_ttl_seconds: u64, // how long a solved challenge exempts an IP from re-challenging
+
+    /// Address for the internal Prometheus-format metrics listener
+    /// (e.g. "127.0.0.1:9090"); unset disables it. Never expose this on a
+    /// public interface — it has no authentication.
+    pub metrics_addr: Option<String>,
+    #[env_settings(default = 60)]
+    pub metrics_gauge_refresh_seconds: u64, // how often DB-derived gauges are refreshed
 }
 
 impl Settings {
@@ -213,6 +220,8 @@ impl Settings {
             pow_difficulty: 16,
             pow_challenge_ttl_seconds: 300,
             challenge_verified_ttl_seconds: 3600,
+            metrics_addr: None,
+            metrics_gauge_refresh_seconds: 60,
         }
     }
 }

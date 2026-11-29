@@ -1,0 +1,683 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+  - uuid: ae596565b90d4ab485a6d3a70d8a4aeb
+    name: Templates/Applications
+  templates:
+  - uuid: 82e027befdb04e618e3b3f4707932df1
+    template: filehost2 by HTTP
+    name: filehost2 by HTTP
+    description: |-
+      Scrapes the filehost2 internal Prometheus endpoint (/metrics) via HTTP
+      agent. Set {$FILEHOST2.METRICS.URL} to the metrics listener address.
+      The endpoint must not be exposed publicly.
+    groups:
+    - name: Templates/Applications
+    macros:
+    - macro: '{$FILEHOST2.METRICS.URL}'
+      value: http://127.0.0.1:9090/metrics
+      description: URL of the filehost2 /metrics endpoint
+    - macro: '{$FILEHOST2.GAUGE.STALE}'
+      value: '300'
+      description: Seconds without a successful DB gauge refresh before warning
+    - macro: '{$FILEHOST2.FORBIDDEN.MAX}'
+      value: '50'
+      description: 403 responses in 10 minutes before warning
+    items:
+    - uuid: 7a571dbe64a941a1a403167987184612
+      name: Metrics scrape
+      type: HTTP_AGENT
+      key: filehost2.metrics.scrape
+      history: 1d
+      trends: '0'
+      value_type: TEXT
+      url: '{$FILEHOST2.METRICS.URL}'
+      timeout: 5s
+      description: Raw Prometheus text output from the filehost2 metrics listener.
+    - uuid: 26df5482f85447c496116c7f4463ad7b
+      name: DB reachable
+      type: DEPENDENT
+      key: filehost2.db.up
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_db_up
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 267e8fbec9f24b7196390f23062c6de6
+      name: DB pool size
+      type: DEPENDENT
+      key: filehost2.db.pool.size
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_db_pool_size
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 05bf44e3b68547d081c28864a25690af
+      name: DB pool idle connections
+      type: DEPENDENT
+      key: filehost2.db.pool.available
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_db_pool_available
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 390775de4a4644b7af4b5f805642584d
+      name: Gauge staleness
+      type: DEPENDENT
+      key: filehost2.gauges.age
+      history: 14d
+      value_type: UNSIGNED
+      units: s
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_gauges_age_seconds
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 827005d461704d36ae29fb2d6a1099ae
+      name: Uptime
+      type: DEPENDENT
+      key: filehost2.uptime
+      history: 14d
+      value_type: UNSIGNED
+      units: s
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uptime_seconds
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 9a137ceda1e04466865b1ce44f87a17c
+      name: Active uploads
+      type: DEPENDENT
+      key: filehost2.active.uploads
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_active_uploads
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: d039f241d58a45b98c24ad14098166fb
+      name: Active bytes
+      type: DEPENDENT
+      key: filehost2.active.bytes
+      history: 14d
+      value_type: UNSIGNED
+      units: B
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_active_bytes
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 9c71d003a0c049efa174083231da2a31
+      name: Deleted uploads
+      type: DEPENDENT
+      key: filehost2.deleted.uploads
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_deleted_uploads
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 3344455e5d5248a495104a4e1e3b33e9
+      name: Uploads, last 24h
+      type: DEPENDENT
+      key: filehost2.uploads.last24h
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uploads_last_24h
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 0dd8d98d6aa242bea6585e39626502ff
+      name: Bytes, last 24h
+      type: DEPENDENT
+      key: filehost2.bytes.last24h
+      history: 14d
+      value_type: UNSIGNED
+      units: B
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_bytes_last_24h
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: add3523dd62449e6ac51b9774e189b70
+      name: Requests, 2xx
+      type: DEPENDENT
+      key: filehost2.requests.2xx
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_requests_total{status_class="2xx"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 92347efdf63141e29d44cab9d6e091dd
+      name: Requests, 3xx
+      type: DEPENDENT
+      key: filehost2.requests.3xx
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_requests_total{status_class="3xx"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 15e940997c6c4886a323c48d739863b2
+      name: Requests, 4xx
+      type: DEPENDENT
+      key: filehost2.requests.4xx
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_requests_total{status_class="4xx"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 48ea54ddca2547d1a7954d31efc1a9b7
+      name: Requests, 5xx
+      type: DEPENDENT
+      key: filehost2.requests.5xx
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_requests_total{status_class="5xx"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: bdc565f27feb4c9db287ce987d4f72a7
+      name: Requests, 403
+      type: DEPENDENT
+      key: filehost2.requests.403
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_requests_403_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 41205ed5739141e8842630d9030a85ad
+      name: Requests, 429
+      type: DEPENDENT
+      key: filehost2.requests.429
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_requests_429_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 355fdb6dbfb34e65bd869853711c524f
+      name: Uploads accepted
+      type: DEPENDENT
+      key: filehost2.uploads.total
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uploads_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: c2fde04a30b14ea69b53f3c6fdc03349
+      name: Upload bytes accepted
+      type: DEPENDENT
+      key: filehost2.upload.bytes
+      history: 14d
+      value_type: UNSIGNED
+      units: B
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_upload_bytes_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 691727bdce014cd7a4138bc8ce503d76
+      name: 'Uploads rejected: banned IP'
+      type: DEPENDENT
+      key: filehost2.uploads.rejected.banned_ip
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uploads_rejected_total{reason="banned_ip"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: cb64e340f1634b8687932287f5e216e9
+      name: 'Uploads rejected: banned user agent'
+      type: DEPENDENT
+      key: filehost2.uploads.rejected.banned_ua
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uploads_rejected_total{reason="banned_ua"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 19c321cf458241b78c3a40b8b8f78449
+      name: 'Uploads rejected: rate limit'
+      type: DEPENDENT
+      key: filehost2.uploads.rejected.rate_limit
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uploads_rejected_total{reason="rate_limit"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: a31d9bd4ebc9458f9801a6fe55bd32db
+      name: 'Uploads rejected: challenge required'
+      type: DEPENDENT
+      key: filehost2.uploads.rejected.challenge
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uploads_rejected_total{reason="challenge"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: c96f224fd0ed494c95cce63e3a150658
+      name: 'Uploads rejected: malformed request'
+      type: DEPENDENT
+      key: filehost2.uploads.rejected.malformed
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uploads_rejected_total{reason="malformed"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: f1bddc1d09a440dbb775d045e404a8df
+      name: 'Uploads rejected: upload timeout'
+      type: DEPENDENT
+      key: filehost2.uploads.rejected.timeout
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uploads_rejected_total{reason="timeout"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: d3b79a751ef64d66be7094bf53a7ca89
+      name: Dedup hits
+      type: DEPENDENT
+      key: filehost2.dedup.hits
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_dedup_hits_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 57cf6473bab1486ab59d0905cca48975
+      name: Downloads served
+      type: DEPENDENT
+      key: filehost2.downloads.total
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_downloads_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 2612a54068454819bff3bf3cf6cb127d
+      name: Download bytes
+      type: DEPENDENT
+      key: filehost2.download.bytes
+      history: 14d
+      value_type: UNSIGNED
+      units: B
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_download_bytes_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 31607246c852453da3e77a13920a107f
+      name: Slug misses (404)
+      type: DEPENDENT
+      key: filehost2.slug.misses
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_slug_misses_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: d66b560d12f746f78d25127da8460bde
+      name: 'clamd scans: clean'
+      type: DEPENDENT
+      key: filehost2.clamd.clean
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_clamd_scans_total{result="clean"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: fd273fb292c541ff9984fa58c3b535d8
+      name: 'clamd scans: infected'
+      type: DEPENDENT
+      key: filehost2.clamd.infected
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_clamd_scans_total{result="infected"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 144ef93fc51846bbb17a1577c3632b47
+      name: 'clamd scans: errors'
+      type: DEPENDENT
+      key: filehost2.clamd.errors
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_clamd_scans_total{result="error"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 45e79119e689467783722e7c44c432f7
+      name: 'clamd scans: timeouts'
+      type: DEPENDENT
+      key: filehost2.clamd.timeouts
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_clamd_scans_total{result="timeout"}
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: 4bd7d609aa8b435aa56c2dbf5e78ec8c
+      name: NSFW detections
+      type: DEPENDENT
+      key: filehost2.nsfw.detections
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_nsfw_detections_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: e10c99493e7f4ddabca2cd2ae8ec67ba
+      name: Guard detections (unsafe)
+      type: DEPENDENT
+      key: filehost2.guard.detections
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_guard_detections_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: d5071a81644143c288fd4c59c1f0745f
+      name: Guard flags (controversial)
+      type: DEPENDENT
+      key: filehost2.guard.flags
+      history: 14d
+      value_type: UNSIGNED
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_guard_flags_total
+        - value
+        error_handler: DISCARD_VALUE
+    - uuid: b50ac52eda5245439acb0c04720f9270
+      name: Request rate
+      type: DEPENDENT
+      key: filehost2.requests.rate
+      history: 14d
+      value_type: FLOAT
+      units: rps
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_requests_total{status_class="2xx"}
+        - value
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+    - uuid: 3f29daa267474bd69ac9dd6b76be60b0
+      name: Upload rate
+      type: DEPENDENT
+      key: filehost2.uploads.rate
+      history: 14d
+      value_type: FLOAT
+      units: per second
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_uploads_total
+        - value
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+    - uuid: 19af261646ed4256894c7b0276ed7bee
+      name: Download rate
+      type: DEPENDENT
+      key: filehost2.downloads.rate
+      history: 14d
+      value_type: FLOAT
+      units: per second
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_downloads_total
+        - value
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+    - uuid: aa520cd4dc2d4d8b86c5d5b837ff67ba
+      name: Download traffic
+      type: DEPENDENT
+      key: filehost2.download.bytes.rate
+      history: 14d
+      value_type: FLOAT
+      units: Bps
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_download_bytes_total
+        - value
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+    - uuid: c87b75e7ef7f45a8b44b3e41318ecf52
+      name: Upload traffic
+      type: DEPENDENT
+      key: filehost2.upload.bytes.rate
+      history: 14d
+      value_type: FLOAT
+      units: Bps
+      master_item:
+        key: filehost2.metrics.scrape
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - filehost_upload_bytes_total
+        - value
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+  triggers:
+  - uuid: 2734efdea1c341a997b581857394de9c
+    expression: 'nodata(/filehost2 by HTTP/filehost2.metrics.scrape,3m)=1'
+    name: 'filehost2: no metrics data for 3 minutes'
+    priority: HIGH
+    description: The metrics listener is unreachable or the process is down.
+  - uuid: 4d79f8f6a0f8435684f93a88c860235d
+    expression: 'last(/filehost2 by HTTP/filehost2.db.up)=0'
+    name: 'filehost2: database unreachable'
+    priority: HIGH
+    description: The last DB gauge refresh failed.
+  - uuid: ba40b354ece34da594547d187c91ef72
+    expression: 'last(/filehost2 by HTTP/filehost2.gauges.age)>{$FILEHOST2.GAUGE.STALE}'
+    name: 'filehost2: DB gauges stale'
+    priority: WARNING
+    description: DB-derived gauges have not been refreshed recently.
+    dependencies:
+    - name: 'filehost2: database unreachable'
+      expression: 'last(/filehost2 by HTTP/filehost2.db.up)=0'
+  - uuid: 778b30a8706a4286a7e3896b780583bb
+    expression: 'count(/filehost2 by HTTP/filehost2.requests.429,#10m)>0'
+    name: 'filehost2: rate limiting active'
+    priority: WARNING
+    description: 429 responses were issued in the last 10 minutes.
+  - uuid: 9cdce5d143dd4a1aba76254d8401b305
+    expression: 'change(/filehost2 by HTTP/filehost2.clamd.errors,#10m)>0'
+    name: 'filehost2: clamd scan errors'
+    priority: WARNING
+    description: clamd scans failed or timed out in the last 10 minutes.
+  - uuid: 9a151fc901e6428c894a4433034b2218
+    expression: 'count(/filehost2 by HTTP/filehost2.requests.403,#10m)>{$FILEHOST2.FORBIDDEN.MAX}'
+    name: 'filehost2: unusually many 403 responses'
+    priority: WARNING
+    description: Possible ban evasion or scanning activity.
+  graphs:
+  - uuid: b8907fb3daeb4d048052cb981b7396a8
+    name: filehost2 traffic
+    graph_items:
+    - sortorder: '0'
+      color: 199C0D
+      item:
+        host: filehost2 by HTTP
+        key: filehost2.download.bytes.rate
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: filehost2 by HTTP
+        key: filehost2.upload.bytes.rate
+  - uuid: 29e50fd1b93c4e18a212fa32b9830d7f
+    name: filehost2 uploads and downloads
+    graph_items:
+    - sortorder: '0'
+      color: 199C0D
+      item:
+        host: filehost2 by HTTP
+        key: filehost2.downloads.rate
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: filehost2 by HTTP
+        key: filehost2.uploads.rate
+    - sortorder: '2'
+      color: 2774A4
+      item:
+        host: filehost2 by HTTP
+        key: filehost2.uploads.rejected.rate_limit
+    - sortorder: '3'
+      color: A54F10
+      item:
+        host: filehost2 by HTTP
+        key: filehost2.uploads.rejected.challenge

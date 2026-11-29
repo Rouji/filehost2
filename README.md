@@ -6,6 +6,12 @@ Somewhat minimalistic file hosting service.
 
 via env vars, see src/settings.rs
 
+optional internal metrics listener (Prometheus format, no auth — keep it
+off the public internet, see docs/metrics.md for the Zabbix template):
+```
+METRICS_ADDR=127.0.0.1:9090
+```
+
 # run
 
 migrations:
